@@ -27,6 +27,10 @@
   </button>
 </header>
 
+<input type="file" id="erpFile" accept=".xlsx,.csv,.txt" hidden>
+<input type="file" id="countFile" accept=".xlsx,.csv,.txt" multiple hidden>
+<input type="file" id="backupFile" accept=".json,application/json" hidden>
+
 <main id="app">
 
   <!-- HOME -->
@@ -39,20 +43,22 @@
       </div>
       <img src="icons/logo-mark.png" alt="" class="hero-mark" id="heroMark">
     </div>
-
     <div class="kpis">
       <div class="kpi"><span>Righe ERP</span><b id="kErp">0</b></div>
       <div class="kpi"><span>Righe contate</span><b id="kCount">0</b></div>
       <div class="kpi"><span>Discrepanze</span><b id="kDiff">–</b></div>
       <div class="kpi"><span>Esito target</span><b id="kTarget">–</b></div>
     </div>
-
+    <div class="progress-card" id="homeProgress" hidden>
+      <div class="progress-head"><span>Avanzamento conta</span><b id="homePct">0%</b></div>
+      <div class="bar"><i id="homeBar"></i></div>
+    </div>
     <h2 class="section-title">Percorso inventario</h2>
     <div class="steps">
-      <button class="step" data-go="erp"><i>1</i><div><b>Giacenze ERP</b><span>Importa l'export Excel del gestionale</span></div><em class="badge todo">Da fare</em></button>
-      <button class="step" data-go="count"><i>2</i><div><b>Conta fisica</b><span>Registra o importa i conteggi</span></div><em class="badge todo">Da fare</em></button>
-      <button class="step" data-go="results"><i>3</i><div><b>Riconciliazione</b><span>Differenze e riepilogo per location</span></div><em class="badge lock">In attesa</em></button>
-      <button class="step" data-go="export"><i>4</i><div><b>Export adjust</b><span>File di import per l'ERP</span></div><em class="badge lock">In attesa</em></button>
+      <button class="step" data-go="erp"><i>1</i><div><b>Giacenze ERP</b><span id="s1t">Importa l'export Excel del gestionale</span></div><em class="badge todo" id="s1b">Da fare</em></button>
+      <button class="step" data-go="count"><i>2</i><div><b>Conta fisica</b><span id="s2t">Registra o importa i conteggi</span></div><em class="badge todo" id="s2b">Da fare</em></button>
+      <button class="step" data-go="results"><i>3</i><div><b>Riconciliazione</b><span id="s3t">Differenze e riepilogo per location</span></div><em class="badge lock" id="s3b">In attesa</em></button>
+      <button class="step" data-go="export"><i>4</i><div><b>Export adjust</b><span id="s4t">File di import per l'ERP</span></div><em class="badge lock" id="s4b">In attesa</em></button>
     </div>
   </section>
 
@@ -60,74 +66,198 @@
   <section class="view" id="view-erp">
     <h2 class="page-title">Giacenze ERP</h2>
     <p class="page-sub">La base teorica dell'inventario: l'export delle giacenze dal gestionale.</p>
-    <div class="empty">
+    <div id="erpEmpty" class="empty">
       <div class="empty-ico">📥</div>
       <b>Nessuna giacenza caricata</b>
-      <span>Caricherai qui il file Excel (Item, Inventory Number, Location, Bin, Status, Quantity, Valore). Le righe verranno raggruppate per Item, Inventory Number, Location e Bin.</span>
-      <button class="btn" disabled>Importa Excel ERP</button>
-      <small>Disponibile nella fase 2</small>
+      <span>Carica l'export del gestionale in formato .xlsx o .csv. Riconoscerò le colonne in automatico e potrai correggerle prima di confermare.</span>
+      <button class="btn" type="button" data-action="pick-erp">Importa file ERP</button>
+    </div>
+    <div id="erpData" hidden>
+      <div class="file-strip">
+        <div><b id="erpFileName"></b><span class="muted" id="erpFileDate"></span></div>
+        <div class="actions">
+          <button class="btn btn-ghost btn-sm" type="button" data-action="pick-erp">Sostituisci</button>
+          <button class="btn btn-danger btn-sm" type="button" data-action="delete-erp">Elimina</button>
+        </div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><span>Righe raggruppate</span><b id="eRows">0</b></div>
+        <div class="kpi"><span>Location</span><b id="eLocs">0</b></div>
+        <div class="kpi"><span>Pezzi ERP</span><b id="eQty">0</b></div>
+        <div class="kpi"><span>Valore ERP</span><b id="eVal">0</b></div>
+      </div>
+      <p class="note" id="erpNote"></p>
+      <h3 class="section-title">Per location</h3>
+      <div class="table-wrap"><table class="tbl" id="erpLocTable"></table></div>
+      <h3 class="section-title">Dettaglio</h3>
+      <div class="filters">
+        <input type="search" id="erpSearch" placeholder="Cerca Item, Serial/Lot o Bin" aria-label="Cerca nelle giacenze">
+        <select id="erpLocFilter" aria-label="Filtra location"></select>
+      </div>
+      <div class="table-wrap"><table class="tbl" id="erpTable"></table></div>
+      <p class="muted small" id="erpCountTxt" aria-live="polite"></p>
     </div>
   </section>
 
-  <!-- COUNT -->
+  <!-- MAPPING (condiviso ERP / conta) -->
+  <section class="view" id="view-map">
+    <h2 class="page-title" id="mapTitle">Abbina le colonne</h2>
+    <div class="card">
+      <div class="map-head">
+        <div><b id="mapFile">file.xlsx</b><span id="mapInfo" class="muted"></span></div>
+        <button class="link" type="button" data-action="cancel-map">Annulla</button>
+      </div>
+      <div class="row2">
+        <label class="fld">Foglio<select id="mapSheet"></select></label>
+        <label class="fld">Riga intestazioni<input type="number" id="mapHeader" min="1"></label>
+      </div>
+      <h3 class="sub">Colonne</h3>
+      <div id="mapFields" class="map-fields"></div>
+      <label class="fld fixed-loc" id="mapFixedWrap" hidden>Location per tutte le righe (il file non ha la colonna Location)
+        <input type="text" id="mapFixedLoc" list="locList" placeholder="Es. Service Warehouse Pisa"></label>
+      <fieldset class="seg" id="mapValueMode">
+        <legend>La colonna Valore contiene</legend>
+        <label><input type="radio" name="valueMode" value="total" checked> Valore totale della riga</label>
+        <label><input type="radio" name="valueMode" value="unit"> Valore unitario (× quantità)</label>
+      </fieldset>
+      <h3 class="sub">Anteprima</h3>
+      <div class="table-wrap"><table class="tbl" id="mapPreview"></table></div>
+      <p class="warn" id="mapWarn" aria-live="polite"></p>
+      <div class="actions"><button class="btn" type="button" data-action="confirm-map">Conferma import</button></div>
+    </div>
+  </section>
+
+  <!-- CONTA -->
   <section class="view" id="view-count">
     <h2 class="page-title">Conta fisica</h2>
-    <p class="page-sub">Conteggi rilevati in magazzino, con inserimento rapido da telefono.</p>
-    <div class="empty">
-      <div class="empty-ico">📦</div>
-      <b>Nessun conteggio registrato</b>
-      <span>Potrai cercare per Bin o Item, inserire le quantità (anche decimali) oppure importare i file di conta.</span>
-      <button class="btn" disabled>Nuovo conteggio</button>
-      <small>Disponibile nella fase 3</small>
+    <p class="page-sub">Registra i conteggi da telefono o importa i file di conta.</p>
+    <div class="kpis">
+      <div class="kpi"><span>Righe contate</span><b id="cKeys">0</b></div>
+      <div class="kpi"><span>Pezzi contati</span><b id="cQty">0</b></div>
+      <div class="kpi"><span>Avanzamento</span><b id="cPct">–</b></div>
+      <div class="kpi"><span>Registrazioni</span><b id="cEntries">0</b></div>
     </div>
+    <div class="actions mb">
+      <button class="btn" type="button" data-action="toggle-entry">＋ Nuovo conteggio</button>
+      <button class="btn btn-ghost" type="button" data-action="pick-count">Importa file conta</button>
+      <button class="btn btn-ghost" type="button" data-action="template">Scarica modello conta</button>
+    </div>
+
+    <form id="entryForm" class="card form" hidden autocomplete="off">
+      <div class="row2">
+        <label>Location<input name="location" list="locList" required placeholder="Location"></label>
+        <label>Bin<input name="bin" list="binList" placeholder="Bin"></label>
+      </div>
+      <div id="expected" class="expected" hidden></div>
+      <label>Item<input name="itemCode" list="itemList" required placeholder="Codice articolo"></label>
+      <div class="row2">
+        <label>Serial/Lot<input name="invnum" placeholder="Facoltativo"></label>
+        <label>Quantità<input name="qty" inputmode="decimal" required placeholder="0"></label>
+      </div>
+      <div class="row2">
+        <label>Operatore<input name="operator" placeholder="Nome"></label>
+        <label>Nota<input name="note" placeholder="Facoltativa"></label>
+      </div>
+      <p class="warn" id="entryWarn" aria-live="polite"></p>
+      <div class="actions">
+        <button type="submit" class="btn">Registra</button>
+        <button type="button" class="btn btn-ghost" data-action="toggle-entry">Chiudi</button>
+      </div>
+    </form>
+    <datalist id="locList"></datalist><datalist id="binList"></datalist><datalist id="itemList"></datalist>
+
+    <div id="countFilesWrap" hidden>
+      <h3 class="section-title">File di conta importati</h3>
+      <div id="countFiles" class="file-list"></div>
+    </div>
+
+    <h3 class="section-title">Registrazioni</h3>
+    <div class="filters">
+      <input type="search" id="countSearch" placeholder="Cerca Item, Serial/Lot, Bin o operatore" aria-label="Cerca nei conteggi">
+      <select id="countLocFilter" aria-label="Filtra location"></select>
+    </div>
+    <div class="table-wrap"><table class="tbl" id="countTable"></table></div>
+    <p class="muted small" id="countTxt" aria-live="polite"></p>
+    <div class="actions mt"><button class="btn btn-danger btn-sm" type="button" data-action="clear-counts">Elimina tutti i conteggi</button></div>
   </section>
 
-  <!-- RESULTS -->
+  <!-- RISULTATI -->
   <section class="view" id="view-results">
     <h2 class="page-title">Riconciliazione</h2>
-    <div class="tabs">
-      <button class="tab active" data-tab="rec">Differenze</button>
-      <button class="tab" data-tab="loc">Per location</button>
-    </div>
-    <div class="tabpane active" id="tab-rec">
-      <div class="empty">
-        <div class="empty-ico">⚖️</div>
-        <b>Nessun confronto disponibile</b>
-        <span>Differenza = Fisico − ERP, con articoli mancanti, trovati in più e valorizzazione economica.</span>
-        <small>Disponibile nella fase 4</small>
+    <div id="resEmpty" class="empty"><div class="empty-ico">⚖️</div><b>Nessun confronto disponibile</b>
+      <span id="resEmptyTxt">Carica le giacenze ERP e registra almeno un conteggio.</span></div>
+    <div id="resData" hidden>
+      <div class="kpis">
+        <div class="kpi"><span>Valore ERP</span><b id="rValErp">0</b></div>
+        <div class="kpi"><span>Valore fisico</span><b id="rValFis">0</b></div>
+        <div class="kpi"><span>Differenze assolute</span><b id="rAbs">0</b></div>
+        <div class="kpi"><span>% su valore ERP</span><b id="rPct">0</b></div>
       </div>
-    </div>
-    <div class="tabpane" id="tab-loc">
-      <div class="empty">
-        <div class="empty-ico">📊</div>
-        <b>Riepilogo per location</b>
-        <span>Pezzi, valori, differenze assolute, % assoluta ed esito rispetto al target, con riga Totale.</span>
-        <small>Disponibile nella fase 4</small>
+      <label class="switch"><input type="checkbox" id="uncountedZero"> <span>Considera i non contati come quantità zero (inventario concluso)</span></label>
+      <div class="tabs">
+        <button class="tab active" type="button" data-tab="rec">Differenze</button>
+        <button class="tab" type="button" data-tab="loc">Per location</button>
+      </div>
+      <div class="tabpane active" id="tab-rec">
+        <div class="chips" id="resChips"></div>
+        <div class="filters">
+          <input type="search" id="resSearch" placeholder="Cerca Item, Serial/Lot o Bin" aria-label="Cerca nelle differenze">
+          <select id="resLocFilter" aria-label="Filtra location"></select>
+        </div>
+        <div class="table-wrap"><table class="tbl" id="resTable"></table></div>
+        <p class="muted small" id="resTxt" aria-live="polite"></p>
+      </div>
+      <div class="tabpane" id="tab-loc">
+        <div class="table-wrap"><table class="tbl recap" id="recapTable"></table></div>
+        <div id="locCards" class="loc-cards"></div>
       </div>
     </div>
   </section>
 
   <!-- EXPORT -->
   <section class="view" id="view-export">
-    <h2 class="page-title">Export adjust</h2>
-    <p class="page-sub">File pronto per l'import nell'ERP: solo righe con differenza diversa da zero.</p>
-    <div class="card">
-      <div class="cols" id="exportCols"></div>
-    </div>
-    <div class="empty">
-      <div class="empty-ico">📤</div>
-      <b>Nessun adjust da esportare</b>
-      <span>Quantità positive per gli adjust positivi, negative per quelli negativi.</span>
-      <button class="btn" disabled>Scarica Excel</button>
-      <small>Disponibile nella fase 5</small>
+    <h2 class="page-title">Export</h2>
+    <p class="page-sub">File di adjust per l'ERP: solo righe con differenza diversa da zero.</p>
+    <div id="expEmpty" class="empty"><div class="empty-ico">📤</div><b>Nessun adjust da esportare</b>
+      <span>Completa ERP e conta fisica: qui troverai il file con quantità positive e negative.</span></div>
+    <div id="expData" hidden>
+      <div class="kpis">
+        <div class="kpi"><span>Adjust positivi</span><b id="xPos">0</b></div>
+        <div class="kpi"><span>Adjust negativi</span><b id="xNeg">0</b></div>
+        <div class="kpi"><span>Pezzi +</span><b id="xPosQ">0</b></div>
+        <div class="kpi"><span>Pezzi −</span><b id="xNegQ">0</b></div>
+      </div>
+      <div class="card">
+        <h3 class="sub nomt">File di adjust</h3>
+        <div class="cols" id="exportCols"></div>
+        <fieldset class="seg">
+          <legend>Suddivisione</legend>
+          <label><input type="radio" name="expSplit" value="one" checked> Un unico file (positivi e negativi)</label>
+          <label><input type="radio" name="expSplit" value="two"> Due file separati (positivi / negativi)</label>
+        </fieldset>
+        <fieldset class="seg">
+          <legend>Formato</legend>
+          <label><input type="radio" name="expFmt" value="xlsx" checked> Excel (.xlsx)</label>
+          <label><input type="radio" name="expFmt" value="csv"> CSV (separatore ;)</label>
+        </fieldset>
+        <p class="note" id="expNote"></p>
+        <div class="actions mt"><button class="btn" type="button" data-action="export-adjust">Scarica file adjust</button></div>
+      </div>
+      <div class="card">
+        <h3 class="sub nomt">Report completo</h3>
+        <p class="muted">Excel con i fogli Riconciliazione, Recap_Location, Conteggi e Giacenze_ERP.</p>
+        <div class="actions mt"><button class="btn btn-ghost" type="button" data-action="export-report">Scarica report Excel</button></div>
+      </div>
+      <h3 class="section-title">Anteprima adjust</h3>
+      <div class="table-wrap"><table class="tbl" id="expPreview"></table></div>
+      <p class="muted small" id="expTxt"></p>
     </div>
   </section>
 
-  <!-- SETTINGS -->
+  <!-- IMPOSTAZIONI -->
   <section class="view" id="view-settings">
     <h2 class="page-title">Impostazioni azienda</h2>
     <p class="page-sub">Personalizza StockMatch con il marchio e le regole della tua azienda.</p>
-
     <form id="settingsForm" class="card form">
       <h3>Identità</h3>
       <label>Nome azienda<input name="company" placeholder="Es. MMI"></label>
@@ -143,7 +273,6 @@
         <label>Colore principale<input type="color" name="primary"></label>
         <label>Colore accento<input type="color" name="accent"></label>
       </div>
-
       <h3>Regole inventario</h3>
       <label>Nome ERP<input name="erp" placeholder="NetSuite"></label>
       <div class="row2">
@@ -151,24 +280,44 @@
         <label>Valuta<select name="currency"><option>EUR</option><option>USD</option><option>GBP</option><option>CHF</option></select></label>
       </div>
       <label>Status predefinito adjust<input name="status" placeholder="Good"></label>
-
+      <label class="switch"><input type="checkbox" name="blind"> <span>Conta cieca: non mostrare agli operatori le quantità ERP attese</span></label>
+      <h3>Intestazioni file adjust</h3>
+      <p class="muted">Rinomina le colonne come le richiede il file di import della tua azienda.</p>
+      <div class="row2" id="colNames"></div>
       <div class="actions">
         <button type="submit" class="btn">Salva</button>
         <button type="button" class="btn btn-ghost" id="resetAll">Ripristina default</button>
       </div>
       <p class="hint" id="saveMsg" aria-live="polite"></p>
     </form>
-    <p class="powered">powered by <b>StockMatch</b> · v0.1 · i dati restano su questo dispositivo</p>
+    <div class="card form">
+      <h3>Dati</h3>
+      <p class="muted">I dati restano solo su questo dispositivo. Usa il backup per spostarli su un altro dispositivo o conservarli.</p>
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" data-action="backup">Scarica backup</button>
+        <button type="button" class="btn btn-ghost" data-action="restore">Ripristina backup</button>
+        <button type="button" class="btn btn-danger" data-action="new-inventory">Nuovo inventario</button>
+      </div>
+    </div>
+    <p class="powered">powered by <b>StockMatch</b> · v1.0 · i dati restano su questo dispositivo</p>
   </section>
 </main>
 
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
 <nav class="bottombar">
-  <button data-go="home" class="active"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>Home</button>
-  <button data-go="erp"><svg viewBox="0 0 24 24"><path d="M4 4h16v4H4zm0 6h16v4H4zm0 6h16v4H4z"/></svg>ERP</button>
-  <button data-go="count"><svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7zm0 2.3L18.7 8 12 11.7 5.3 8zM5 9.7l6 3.3v6.6l-6-3.3zm8 9.9V13l6-3.3v6.6z"/></svg>Conta</button>
-  <button data-go="results"><svg viewBox="0 0 24 24"><path d="M11 3h2v2h6l-3 7a3.5 3.5 0 0 0 6 0l-3-7h.1V5H13v14h5v2H6v-2h5V5H5.9L3 12a3.5 3.5 0 0 0 6 0L6 5h5z"/></svg>Confronto</button>
-  <button data-go="export"><svg viewBox="0 0 24 24"><path d="M12 3 7 8h3v7h4V8h3zM5 17h14v4H5z"/></svg>Export</button>
+  <button type="button" data-go="home" class="active"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>Home</button>
+  <button type="button" data-go="erp"><svg viewBox="0 0 24 24"><path d="M4 4h16v4H4zm0 6h16v4H4zm0 6h16v4H4z"/></svg>ERP</button>
+  <button type="button" data-go="count"><svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7zm0 2.3L18.7 8 12 11.7 5.3 8zM5 9.7l6 3.3v6.6l-6-3.3zm8 9.9V13l6-3.3v6.6z"/></svg>Conta</button>
+  <button type="button" data-go="results"><svg viewBox="0 0 24 24"><path d="M11 3h2v2h6l-3 7a3.5 3.5 0 0 0 6 0l-3-7h.1V5H13v14h5v2H6v-2h5V5H5.9L3 12a3.5 3.5 0 0 0 6 0L6 5h5z"/></svg>Confronto</button>
+  <button type="button" data-go="export"><svg viewBox="0 0 24 24"><path d="M12 3 7 8h3v7h4V8h3zM5 17h14v4H5z"/></svg>Export</button>
 </nav>
+<script src="lib/jszip.min.js"></script>
+<script src="lib/sheet-reader.js"></script>
+<script src="lib/xlsx-writer.js"></script>
+<script src="lib/db.js"></script>
+<script src="lib/erp.js"></script>
+<script src="lib/recon.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

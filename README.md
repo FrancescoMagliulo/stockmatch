@@ -1,4 +1,8 @@
-# StockMatch
+# StockMatch v1.0
 App web (PWA) per l'inventario di fine anno e la riconciliazione con le giacenze ERP.
-Versione 0.1 - Fase 1: struttura, navigazione e impostazioni azienda.
-I dati restano sul dispositivo (localStorage), nessun server.
+- Import giacenze ERP (.xlsx/.csv) con abbinamento colonne e raggruppamento Item + Serial/Lot + Location + Bin
+- Conta fisica da telefono o da file, modello di conta scaricabile, conta cieca
+- Riconciliazione, riepilogo per location con target, esito ENTRO/FUORI TARGET
+- Export adjust (unico o positivi/negativi, xlsx/csv) e report completo
+- Personalizzazione per azienda: logo, colori, ERP, target, valuta, status, intestazioni export
+- Backup/ripristino. I dati restano sul dispositivo.
