@@ -1,4 +1,5 @@
-// StockMatch v1.0 — inventario di fine anno e riconciliazione con l'ERP
+// StockMatch — inventario di fine anno e riconciliazione con l'ERP
+const VERSION = '1.0.1';
 const DEFAULTS = {
   company: '', title: 'Inventario 2026', primary: '#14283F', accent: '#007F78',
   erp: 'NetSuite', target: 2, currency: 'EUR', status: 'Good', logo: '', blind: false, uncountedZero: true,
@@ -10,6 +11,7 @@ const MAX_SHOWN = 200;
 
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
+const on = (sel, ev, fn) => { const el = typeof sel === 'string' ? $(sel) : sel; if (el) el.addEventListener(ev, fn); else console.warn('Elemento mancante:', sel); };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 const fmtQty = n => (Number(n) || 0).toLocaleString('it-IT', { maximumFractionDigits: 4 });
 const fmtSigned = n => (n > 0 ? '+' : '') + fmtQty(n);
@@ -20,6 +22,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const stamp = () => new Date().toISOString().slice(0, 10);
 const slug = s => String(s || '').replace(/[^\w\-]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
 
+function showError(msg) { const b = $('#errbar'); if (b) { b.hidden = false; b.textContent = '⚠️ ' + msg; } }
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2800);
@@ -35,9 +38,9 @@ function loadSettings() {
   catch { return { ...DEFAULTS, cols: { ...DEFAULTS.cols } }; }
 }
 let settings = loadSettings();
-let erpData = null;                     // { fileName, importedAt, rows, rawCount, skipped, mapping, valueMode }
-let counts = { entries: [], files: [] }; // entries: {id,item,invnum,location,bin,qty,operator,note,ts,fileId}
-let pending = null;                     // import in corso
+let erpData = null;
+let counts = { entries: [], files: [] };
+let pending = null;
 let reconCache = null;
 let resFilter = 'disc';
 
@@ -71,34 +74,35 @@ function applySettings() {
     : 'Configura la tua azienda nelle impostazioni ⚙️';
   $('#exportCols').innerHTML = Object.keys(DEFAULTS.cols).map(k => `<span>${esc(settings.cols[k])}</span>`).join('');
   $('#uncountedZero').checked = settings.uncountedZero;
+  $('#appVersion').textContent = VERSION;
 }
 
 function fillForm() {
   const f = $('#settingsForm');
-  ['company','title','primary','accent','erp','target','currency','status'].forEach(k => f.elements[k].value = settings[k]);
-  f.elements.blind.checked = !!settings.blind;
+  ['company','title','primary','accent','erp','target','currency','status'].forEach(k => f.elements.namedItem(k).value = settings[k]);
+  f.elements.namedItem('blind').checked = !!settings.blind;
   $('#colNames').innerHTML = Object.keys(DEFAULTS.cols).map(k =>
     `<label>${esc(COL_LABELS[k])}<input name="col_${k}" value="${esc(settings.cols[k])}" placeholder="${esc(DEFAULTS.cols[k])}"></label>`).join('');
 }
 
-$('#settingsForm').addEventListener('submit', e => {
+on('#settingsForm', 'submit', e => {
   e.preventDefault();
-  const f = e.target.elements;
-  let target = parseFloat(String(f.target.value).replace(',', '.'));
+  const f = e.target.elements, v = n => f.namedItem(n);
+  let target = parseFloat(String(v('target').value).replace(',', '.'));
   if (!isFinite(target) || target < 0) target = DEFAULTS.target;
   target = Math.min(target, 100);
-  const cols = {}; Object.keys(DEFAULTS.cols).forEach(k => cols[k] = (f['col_' + k].value || '').trim() || DEFAULTS.cols[k]);
+  const cols = {}; Object.keys(DEFAULTS.cols).forEach(k => cols[k] = ((v('col_' + k) || {}).value || '').trim() || DEFAULTS.cols[k]);
   settings = {
-    ...settings, company: f.company.value.trim(), title: f.title.value.trim() || DEFAULTS.title,
-    primary: f.primary.value, accent: f.accent.value, erp: f.erp.value.trim() || DEFAULTS.erp,
-    target, currency: f.currency.value, status: f.status.value.trim() || DEFAULTS.status,
-    blind: f.blind.checked, cols
+    ...settings, company: v('company').value.trim(), title: v('title').value.trim() || DEFAULTS.title,
+    primary: v('primary').value, accent: v('accent').value, erp: v('erp').value.trim() || DEFAULTS.erp,
+    target, currency: v('currency').value, status: v('status').value.trim() || DEFAULTS.status,
+    blind: v('blind').checked, cols
   };
   saveSettings(); invalidate(); applySettings(); fillForm(); renderAll();
   $('#saveMsg').textContent = 'Impostazioni salvate ✓';
   setTimeout(() => $('#saveMsg').textContent = '', 2500);
 });
-$('#logoInput').addEventListener('change', e => {
+on('#logoInput', 'change', e => {
   const file = e.target.files[0]; if (!file) return;
   const img = new Image();
   img.onload = () => {
@@ -111,8 +115,8 @@ $('#logoInput').addEventListener('change', e => {
   img.onerror = () => toast('Immagine non valida');
   img.src = URL.createObjectURL(file); e.target.value = '';
 });
-$('#logoReset').addEventListener('click', () => { settings.logo = ''; saveSettings(); applySettings(); });
-$('#resetAll').addEventListener('click', () => {
+on('#logoReset', 'click', () => { settings.logo = ''; saveSettings(); applySettings(); });
+on('#resetAll', 'click', () => {
   if (!confirm('Ripristinare tutte le impostazioni predefinite?')) return;
   settings = { ...DEFAULTS, cols: { ...DEFAULTS.cols } }; localStorage.removeItem(KEY);
   invalidate(); applySettings(); fillForm(); renderAll();
@@ -130,20 +134,22 @@ function go(view) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 function renderView(v) {
-  if (v === 'erp') renderErp();
-  else if (v === 'count') renderCount();
-  else if (v === 'results') renderResults();
-  else if (v === 'export') renderExport();
-  else if (v === 'home') renderHome();
+  try {
+    if (v === 'erp') renderErp();
+    else if (v === 'count') renderCount();
+    else if (v === 'results') renderResults();
+    else if (v === 'export') renderExport();
+    else if (v === 'home') renderHome();
+  } catch (err) { console.error(err); showError('Errore nella schermata: ' + err.message); }
 }
-function renderAll() { renderHome(); renderView(currentView); }
+function renderAll() { renderHome(); if (currentView !== 'home') renderView(currentView); }
 
 /* ================= IMPORT CON ABBINAMENTO COLONNE ================= */
 function savedMapping(kind) { try { return JSON.parse(localStorage.getItem(MAPKEY + kind) || 'null'); } catch { return null; } }
 const fieldsOf = kind => kind === 'erp' ? ERP.ERP_FIELDS : ERP.COUNT_FIELDS;
 
 async function startImport(kind, files) {
-  files = [...files].filter(Boolean); if (!files.length) return;
+  files = [...(files || [])].filter(Boolean); if (!files.length) return;
   if (kind === 'erp' && erpData && !confirm('Sostituire le giacenze ERP già caricate? I conteggi restano.')) return;
   pending = { kind, queue: files.slice(1) };
   await loadPendingFile(files[0]);
@@ -156,14 +162,15 @@ async function loadPendingFile(file) {
     Object.assign(pending, { fileName: file.name, sheets, sheetIdx: 0 });
     setupSheet(0); go('map');
   } catch (err) {
+    console.error(err);
     toast((err && err.message) || 'Impossibile leggere il file');
     nextInQueue();
   }
 }
 function nextInQueue() {
-  if (pending && pending.queue && pending.queue.length) { const f = pending.queue.shift(); loadPendingFile(f); return true; }
+  if (pending && pending.queue && pending.queue.length) { loadPendingFile(pending.queue.shift()); return; }
   const back = pending && pending.kind === 'count' ? 'count' : 'erp';
-  pending = null; go(back); return false;
+  pending = null; go(back);
 }
 const headersOf = () => (pending.sheets[pending.sheetIdx].rows[pending.headerRow] || [])
   .map((h, i) => (h === null || h === undefined || String(h).trim() === '') ? `Colonna ${i + 1}` : String(h).trim());
@@ -200,8 +207,7 @@ function renderPreview() {
     ? `<thead><tr>${fields.map(f => `<th>${esc(f.label)}</th>`).join('')}</tr></thead>
        <tbody>${data.map(r => `<tr>${fields.map(f => `<td>${esc(r[pending.map[f.key]])}</td>`).join('')}</tr>`).join('')}</tbody>`
     : '<tbody><tr><td>Nessuna colonna abbinata</td></tr></tbody>';
-  const noLoc = pending.map.location < 0;
-  $('#mapFixedWrap').hidden = !noLoc;
+  $('#mapFixedWrap').hidden = pending.map.location >= 0;
   const fixed = $('#mapFixedLoc').value.trim();
   const missing = fieldsOf(pending.kind).filter(f => f.required && pending.map[f.key] < 0 && !(f.key === 'location' && fixed)).map(f => f.label);
   const vals = Object.values(pending.map).filter(v => v >= 0);
@@ -209,19 +215,21 @@ function renderPreview() {
   $('#mapWarn').textContent = missing.length ? `Abbina le colonne obbligatorie: ${missing.join(', ')}` : dup ? 'La stessa colonna è abbinata a più campi' : '';
   $('[data-action=confirm-map]').disabled = !!missing.length || dup;
 }
-$('#mapFields').addEventListener('change', e => {
-  const s = e.target.closest('select[data-field]'); if (!s) return;
+on('#mapFields', 'change', e => {
+  const s = e.target.closest('select[data-field]'); if (!s || !pending) return;
   pending.map[s.dataset.field] = parseInt(s.value, 10); renderPreview();
 });
-$('#mapFixedLoc').addEventListener('input', () => pending && renderPreview());
-$('#mapSheet').addEventListener('change', e => setupSheet(parseInt(e.target.value, 10)));
-$('#mapHeader').addEventListener('change', e => {
+on('#mapFixedLoc', 'input', () => pending && renderPreview());
+on('#mapSheet', 'change', e => pending && setupSheet(parseInt(e.target.value, 10)));
+on('#mapHeader', 'change', e => {
+  if (!pending) return;
   const max = pending.sheets[pending.sheetIdx].rows.length;
   let v = parseInt(e.target.value, 10); if (!isFinite(v) || v < 1) v = 1; if (v > max) v = max;
   pending.headerRow = v - 1; pending.map = ERP.autoMap(fieldsOf(pending.kind), headersOf(), savedMapping(pending.kind)); renderMapping();
 });
 
 async function confirmMapping() {
+  if (!pending) return;
   const kind = pending.kind;
   const opts = { valueMode: document.querySelector('input[name=valueMode]:checked').value, fixedLocation: pending.map.location < 0 ? $('#mapFixedLoc').value.trim() : '' };
   const { out, skipped } = ERP.buildRows(pending.sheets[pending.sheetIdx].rows, pending.headerRow, pending.map, opts);
@@ -279,26 +287,23 @@ function renderErpTable() {
       || '<tr><td colspan="7">Nessun risultato</td></tr>'}</tbody>`;
   $('#erpCountTxt').textContent = list.length > MAX_SHOWN ? `Mostrate ${MAX_SHOWN} di ${fmtInt(list.length)} righe: usa la ricerca per restringere.` : `${fmtInt(list.length)} righe`;
 }
-$('#erpSearch').addEventListener('input', renderErpTable);
-$('#erpLocFilter').addEventListener('change', renderErpTable);
+on('#erpSearch', 'input', renderErpTable);
+on('#erpLocFilter', 'change', renderErpTable);
 
 /* ================= CONTA FISICA ================= */
 function allLocations() {
   const s = new Set(); (erpData ? erpData.rows : []).forEach(r => s.add(r.location)); counts.entries.forEach(e => s.add(e.location));
   return [...s].filter(Boolean).sort((a, b) => a.localeCompare(b));
 }
-function countedByKey() { return Recon.groupCounts(counts.entries); }
+const countedByKey = () => Recon.groupCounts(counts.entries);
+const ef = name => $('#entryForm').elements.namedItem(name);
 
 function renderCount() {
   const g = countedByKey();
   let qty = 0; g.forEach(x => qty += x.qty);
   $('#cKeys').textContent = fmtInt(g.size); $('#cQty').textContent = fmtQty(qty); $('#cEntries').textContent = fmtInt(counts.entries.length);
-  if (erpData && erpData.rows.length) {
-    const done = erpData.rows.filter(r => g.has(r.key)).length;
-    $('#cPct').textContent = fmtPct(done / erpData.rows.length);
-  } else $('#cPct').textContent = '–';
-  const locs = allLocations();
-  $('#locList').innerHTML = locs.map(l => `<option value="${esc(l)}">`).join('');
+  $('#cPct').textContent = erpData && erpData.rows.length ? fmtPct(erpData.rows.filter(r => g.has(r.key)).length / erpData.rows.length) : '–';
+  $('#locList').innerHTML = allLocations().map(l => `<option value="${esc(l)}">`).join('');
   fillLocSelect('#countLocFilter', [...new Set(counts.entries.map(e => e.location))].sort((a, b) => a.localeCompare(b)));
   $('#countFilesWrap').hidden = !counts.files.length;
   $('#countFiles').innerHTML = counts.files.map(f => `<div class="file-strip"><div><b>${esc(f.name)}</b>
@@ -319,13 +324,11 @@ function renderCountTable() {
       || '<tr><td colspan="8">Nessuna registrazione</td></tr>'}</tbody>`;
   $('#countTxt').textContent = list.length > MAX_SHOWN ? `Mostrate le ultime ${MAX_SHOWN} di ${fmtInt(list.length)} registrazioni.` : `${fmtInt(list.length)} registrazioni`;
 }
-$('#countSearch').addEventListener('input', renderCountTable);
-$('#countLocFilter').addEventListener('change', renderCountTable);
+on('#countSearch', 'input', renderCountTable);
+on('#countLocFilter', 'change', renderCountTable);
 
-// suggerimenti durante l'inserimento: bin della location e articoli attesi nel bin
 function updateEntryHelpers() {
-  const f = $('#entryForm').elements;
-  const loc = f.location.value.trim().toUpperCase(), bin = f.bin.value.trim().toUpperCase();
+  const loc = ef('location').value.trim().toUpperCase(), bin = ef('bin').value.trim().toUpperCase();
   const erpRows = erpData ? erpData.rows : [];
   const inLoc = erpRows.filter(r => r.location.toUpperCase() === loc);
   $('#binList').innerHTML = [...new Set(inLoc.map(r => r.bin).filter(Boolean))].sort().slice(0, 500).map(b => `<option value="${esc(b)}">`).join('');
@@ -343,26 +346,24 @@ function updateEntryHelpers() {
       <span>${esc(r.item)}${r.invnum ? ' · ' + esc(r.invnum) : ''}</span><em>${right}</em></button>`;
   }).join('');
 }
-$('#entryForm').addEventListener('input', e => { if (['location', 'bin'].includes(e.target.name)) updateEntryHelpers(); });
+on('#entryForm', 'input', e => { if (['location', 'bin'].includes(e.target.name)) updateEntryHelpers(); });
 
-$('#entryForm').addEventListener('submit', async e => {
+on('#entryForm', 'submit', async e => {
   e.preventDefault();
-  const f = e.target.elements;
-  const item = f.itemCode.value.trim(), location = f.location.value.trim(), qty = ERP.toNumber(f.qty.value);
+  const item = ef('itemCode').value.trim(), location = ef('location').value.trim(), qty = ERP.toNumber(ef('qty').value);
   if (!location || !item) { $('#entryWarn').textContent = 'Location e Item sono obbligatori.'; return; }
   if (qty === null || qty < 0) { $('#entryWarn').textContent = 'Inserisci una quantità valida (0 o maggiore, anche decimale).'; return; }
   $('#entryWarn').textContent = '';
-  const entry = { id: uid(), item, invnum: f.invnum.value.trim(), location, bin: f.bin.value.trim(), qty,
-    operator: f.operator.value.trim(), note: f.note.value.trim(), ts: new Date().toISOString(), fileId: null };
-  const k = ERP.keyOf(entry.item, entry.invnum, entry.location, entry.bin);
-  const prev = countedByKey().get(k);
+  const entry = { id: uid(), item, invnum: ef('invnum').value.trim(), location, bin: ef('bin').value.trim(), qty,
+    operator: ef('operator').value.trim(), note: ef('note').value.trim(), ts: new Date().toISOString(), fileId: null };
+  const prev = countedByKey().get(ERP.keyOf(entry.item, entry.invnum, entry.location, entry.bin));
   if (prev && !confirm(`Questo articolo è già stato contato (${fmtQty(prev.qty)}). La nuova quantità verrà SOMMATA. Continuare?`)) return;
   counts.entries.push(entry);
   localStorage.setItem('stockmatch.operator', entry.operator);
   await saveCounts(); invalidate();
-  f.itemCode.value = ''; f.invnum.value = ''; f.qty.value = ''; f.note.value = '';
+  ['itemCode', 'invnum', 'qty', 'note'].forEach(n => ef(n).value = '');
   toast(`Registrato ${item}: ${fmtQty(qty)} ✓`);
-  renderCount(); renderHome(); f.itemCode.focus();
+  renderCount(); renderHome(); ef('itemCode').focus();
 });
 
 /* ================= RICONCILIAZIONE ================= */
@@ -398,9 +399,9 @@ function renderResTable() {
   $('#resTxt').textContent = (list.length > MAX_SHOWN ? `Mostrate ${MAX_SHOWN} di ${fmtInt(list.length)} righe, ordinate per differenza di valore.` : `${fmtInt(list.length)} righe, ordinate per differenza di valore.`)
     + (nv ? ` ⚠️ ${nv} articoli senza valore unitario in ERP: valorizzati a zero.` : '');
 }
-$('#resSearch').addEventListener('input', renderResTable);
-$('#resLocFilter').addEventListener('change', renderResTable);
-$('#uncountedZero').addEventListener('change', e => { settings.uncountedZero = e.target.checked; saveSettings(); invalidate(); if (resFilter === 'Non contato') resFilter = 'disc'; renderResults(); renderHome(); });
+on('#resSearch', 'input', renderResTable);
+on('#resLocFilter', 'change', renderResTable);
+on('#uncountedZero', 'change', e => { settings.uncountedZero = e.target.checked; saveSettings(); invalidate(); if (resFilter === 'Non contato') resFilter = 'disc'; renderResults(); renderHome(); });
 
 function renderRecap() {
   const rc = getRecon(); if (!rc) return;
@@ -459,7 +460,7 @@ async function exportAdjust() {
   else {
     const pos = rows.filter(r => r.diff > 0), neg = rows.filter(r => r.diff < 0);
     if (pos.length) await make(pos, base + '_Positivi');
-    if (neg.length) setTimeout(() => make(neg, base + '_Negativi'), 600);
+    if (neg.length) setTimeout(() => make(neg, base + '_Negativi'), 800);
   }
   toast('File adjust generato ✓');
 }
@@ -486,11 +487,11 @@ async function exportReport() {
 }
 
 async function exportTemplate() {
-  const rows = [['Location', 'Bin', 'Item', 'Serial/Lot', ...(settings.blind ? [] : ['Quantità ERP']), 'Quantità contata', 'Operatore']];
+  const blind = !!settings.blind;
+  const rows = [['Location', 'Bin', 'Item', 'Serial/Lot', ...(blind ? [] : ['Quantità ERP']), 'Quantità contata', 'Operatore']];
   (erpData ? erpData.rows.slice().sort((a, b) => a.location.localeCompare(b.location) || a.bin.localeCompare(b.bin) || a.item.localeCompare(b.item)) : [])
-    .forEach(r => rows.push([r.location, r.bin, r.item, r.invnum, ...(settings.blind ? [] : [r.qty]), '', '']));
-  if (rows.length === 1) rows.push(['', '', '', '', ...(settings.blind ? [] : ['']), '', '']);
-  download(await SheetWriter.writeXlsx([{ name: 'Conta', rows, widths: [24, 12, 20, 18, ...(settings.blind ? [] : [12]), 16, 16] }]), `Modello_conta_${stamp()}.xlsx`);
+    .forEach(r => rows.push([r.location, r.bin, r.item, r.invnum, ...(blind ? [] : [r.qty]), '', '']));
+  download(await SheetWriter.writeXlsx([{ name: 'Conta', rows, widths: [24, 12, 20, 18, ...(blind ? [] : [12]), 16, 16] }]), `Modello_conta_${stamp()}.xlsx`);
   toast(erpData ? 'Modello con le righe ERP generato ✓' : 'Modello vuoto generato ✓');
 }
 
@@ -503,7 +504,8 @@ function renderHome() {
   const g = countedByKey(), rc = getRecon();
   $('#kErp').textContent = erpData ? fmtInt(erpData.rows.length) : '0';
   $('#kCount').textContent = fmtInt(g.size);
-  $('#kDiff').textContent = rc ? fmtInt(rc.rows.filter(r => r.diff !== 0).length) : '–';
+  const disc = rc ? rc.rows.filter(r => r.diff !== 0).length : 0;
+  $('#kDiff').textContent = rc ? fmtInt(disc) : '–';
   const kt = $('#kTarget');
   kt.textContent = rc ? rc.recap.total.esito.replace(' TARGET', '') + ' · ' + fmtPct(rc.recap.total.pct) : '–';
   kt.className = rc ? (rc.recap.total.ok ? 'ok' : 'bad') : '';
@@ -514,14 +516,13 @@ function renderHome() {
   } else hp.hidden = true;
   setStep(1, erpData ? 'done' : 'todo', erpData ? 'Completato' : 'Da fare', erpData ? erpData.fileName : "Importa l'export Excel del gestionale");
   setStep(2, g.size ? 'done' : 'todo', g.size ? 'In corso' : 'Da fare', g.size ? `${fmtInt(g.size)} righe contate` : 'Registra o importa i conteggi');
-  setStep(3, rc ? (rc.recap.total.ok ? 'ok' : 'bad') : 'lock', rc ? rc.recap.total.esito : 'In attesa', rc ? `${fmtInt(rc.rows.filter(r => r.diff !== 0).length)} discrepanze` : 'Differenze e riepilogo per location');
-  const adj = rc ? rc.rows.filter(r => r.diff !== 0).length : 0;
-  setStep(4, adj ? 'done' : 'lock', adj ? 'Pronto' : 'In attesa', adj ? `${fmtInt(adj)} righe di adjust` : "File di import per l'ERP");
+  setStep(3, rc ? (rc.recap.total.ok ? 'ok' : 'bad') : 'lock', rc ? rc.recap.total.esito : 'In attesa', rc ? `${fmtInt(disc)} discrepanze` : 'Differenze e riepilogo per location');
+  setStep(4, disc ? 'done' : 'lock', disc ? 'Pronto' : 'In attesa', disc ? `${fmtInt(disc)} righe di adjust` : "File di import per l'ERP");
 }
 
 /* ================= BACKUP ================= */
-async function backup() {
-  const data = { app: 'StockMatch', version: 1, exportedAt: new Date().toISOString(), settings, erp: erpData, counts,
+function backup() {
+  const data = { app: 'StockMatch', version: VERSION, exportedAt: new Date().toISOString(), settings, erp: erpData, counts,
     mapping: { erp: savedMapping('erp'), count: savedMapping('count') } };
   download(new Blob([JSON.stringify(data)], { type: 'application/json' }), `Backup_StockMatch_${slug(settings.company) || 'dati'}_${stamp()}.json`);
 }
@@ -532,31 +533,19 @@ async function restore(file) {
     if (!confirm('Il backup sostituirà impostazioni, giacenze e conteggi attuali. Continuare?')) return;
     settings = { ...DEFAULTS, ...d.settings, cols: { ...DEFAULTS.cols, ...((d.settings || {}).cols || {}) } }; saveSettings();
     erpData = d.erp || null; counts = d.counts || { entries: [], files: [] };
-    if (d.mapping) { if (d.mapping.erp) localStorage.setItem(MAPKEY + 'erp', JSON.stringify(d.mapping.erp)); if (d.mapping.count) localStorage.setItem(MAPKEY + 'count', JSON.stringify(d.mapping.count)); }
+    if (d.mapping) ['erp', 'count'].forEach(k => d.mapping[k] && localStorage.setItem(MAPKEY + k, JSON.stringify(d.mapping[k])));
     await saveErp(); await saveCounts(); invalidate(); applySettings(); fillForm(); renderAll();
     toast('Backup ripristinato ✓');
   } catch { toast('File di backup non valido'); }
 }
 
 /* ================= AZIONI ================= */
-$('#erpFile').addEventListener('change', e => { startImport('erp', e.target.files); e.target.value = ''; });
-$('#countFile').addEventListener('change', e => { startImport('count', e.target.files); e.target.value = ''; });
-$('#backupFile').addEventListener('change', e => { if (e.target.files[0]) restore(e.target.files[0]); e.target.value = ''; });
+on('#erpFile', 'change', e => { const f = [...e.target.files]; e.target.value = ''; startImport('erp', f); });
+on('#countFile', 'change', e => { const f = [...e.target.files]; e.target.value = ''; startImport('count', f); });
+on('#backupFile', 'change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) restore(f); });
 
-document.addEventListener('click', async e => {
-  const g = e.target.closest('[data-go]');
-  if (g) { go(g.dataset.go); return; }
-  const t = e.target.closest('.tab');
-  if (t) {
-    $$('.tab').forEach(x => x.classList.toggle('active', x === t));
-    $$('.tabpane').forEach(p => p.classList.toggle('active', p.id === 'tab-' + t.dataset.tab)); return;
-  }
-  const ch = e.target.closest('#resChips [data-filter]');
-  if (ch) { resFilter = ch.dataset.filter; renderResults(); return; }
-  const a = e.target.closest('[data-action]'); if (!a) return;
+async function handleAction(a) {
   switch (a.dataset.action) {
-    case 'pick-erp': $('#erpFile').click(); break;
-    case 'pick-count': $('#countFile').click(); break;
     case 'cancel-map': if (pending) pending.queue = []; nextInQueue(); break;
     case 'confirm-map': await confirmMapping(); break;
     case 'delete-erp':
@@ -564,12 +553,15 @@ document.addEventListener('click', async e => {
       erpData = null; await saveErp(); invalidate(); renderAll(); toast('Giacenze eliminate'); break;
     case 'toggle-entry': {
       const f = $('#entryForm'); f.hidden = !f.hidden;
-      if (!f.hidden) { if (!f.elements.operator.value) f.elements.operator.value = localStorage.getItem('stockmatch.operator') || ''; updateEntryHelpers(); f.elements.location.focus(); }
+      if (!f.hidden) {
+        if (!ef('operator').value) ef('operator').value = localStorage.getItem('stockmatch.operator') || '';
+        updateEntryHelpers(); f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
       break;
     }
     case 'pick-expected': {
       const r = erpData && erpData.rows.find(x => x.key === a.dataset.key); if (!r) return;
-      const f = $('#entryForm').elements; f.itemCode.value = r.item; f.invnum.value = r.invnum; f.qty.focus(); break;
+      ef('itemCode').value = r.item; ef('invnum').value = r.invnum; ef('qty').focus(); break;
     }
     case 'delete-entry':
       if (!confirm('Eliminare questa registrazione?')) return;
@@ -586,19 +578,35 @@ document.addEventListener('click', async e => {
     case 'template': await exportTemplate(); break;
     case 'export-adjust': await exportAdjust(); break;
     case 'export-report': await exportReport(); break;
-    case 'backup': await backup(); break;
-    case 'restore': $('#backupFile').click(); break;
+    case 'backup': backup(); break;
     case 'new-inventory':
       if (!confirm('Iniziare un nuovo inventario? Giacenze ERP e conteggi verranno eliminati (le impostazioni azienda restano). Consiglio: scarica prima un backup.')) return;
       erpData = null; counts = { entries: [], files: [] }; await saveErp(); await saveCounts(); invalidate(); renderAll(); toast('Nuovo inventario pronto'); break;
   }
+}
+
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-go]');
+  if (g) { go(g.dataset.go); return; }
+  const t = e.target.closest('.tab');
+  if (t) {
+    $$('.tab').forEach(x => x.classList.toggle('active', x === t));
+    $$('.tabpane').forEach(p => p.classList.toggle('active', p.id === 'tab-' + t.dataset.tab)); return;
+  }
+  const ch = e.target.closest('#resChips [data-filter]');
+  if (ch) { resFilter = ch.dataset.filter; renderResults(); return; }
+  const a = e.target.closest('[data-action]');
+  if (a) handleAction(a).catch(err => { console.error(err); showError('Operazione non riuscita: ' + err.message); });
 });
 
 /* ================= AVVIO ================= */
 (async function init() {
+  const missing = ['JSZip', 'SheetReader', 'SheetWriter', 'DB', 'ERP', 'Recon'].filter(n => !window[n]);
+  if (missing.length) showError('Mancano alcuni file della cartella lib (' + missing.join(', ') + '). Ricaricali su GitHub e aggiorna la pagina.');
   applySettings();
   try { erpData = (await DB.get('erp')) || null; } catch { erpData = null; }
   try { counts = (await DB.get('counts')) || { entries: [], files: [] }; } catch { counts = { entries: [], files: [] }; }
+  if (!counts.entries) counts = { entries: [], files: [] };
   renderAll();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').then(r => r.update()).catch(() => {});
 })();

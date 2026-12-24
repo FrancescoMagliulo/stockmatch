@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=1.0.1">
 </head>
 <body>
 <header class="topbar">
@@ -22,14 +22,17 @@
       <div id="brandSub" class="brand-sub">Inventario di fine anno</div>
     </div>
   </div>
-  <button class="icon-btn" data-go="settings" aria-label="Impostazioni">
+  <button class="icon-btn" type="button" data-go="settings" aria-label="Impostazioni">
     <svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm7.4-2.5a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.8 1.7 1L11 21h4l.4-2.6c.6-.2 1.2-.6 1.7-1l2.5 1 2-3.5-2.2-1.9Z"/></svg>
   </button>
 </header>
 
-<input type="file" id="erpFile" accept=".xlsx,.csv,.txt" hidden>
-<input type="file" id="countFile" accept=".xlsx,.csv,.txt" multiple hidden>
-<input type="file" id="backupFile" accept=".json,application/json" hidden>
+<div class="errbar" id="errbar" hidden></div>
+
+<!-- campi file: visivamente nascosti ma attivabili da iPhone tramite <label for> -->
+<input type="file" id="erpFile" class="file-input" accept=".xlsx,.csv,.txt" tabindex="-1" aria-hidden="true">
+<input type="file" id="countFile" class="file-input" accept=".xlsx,.csv,.txt" multiple tabindex="-1" aria-hidden="true">
+<input type="file" id="backupFile" class="file-input" accept=".json,application/json" tabindex="-1" aria-hidden="true">
 
 <main id="app">
 
@@ -55,10 +58,10 @@
     </div>
     <h2 class="section-title">Percorso inventario</h2>
     <div class="steps">
-      <button class="step" data-go="erp"><i>1</i><div><b>Giacenze ERP</b><span id="s1t">Importa l'export Excel del gestionale</span></div><em class="badge todo" id="s1b">Da fare</em></button>
-      <button class="step" data-go="count"><i>2</i><div><b>Conta fisica</b><span id="s2t">Registra o importa i conteggi</span></div><em class="badge todo" id="s2b">Da fare</em></button>
-      <button class="step" data-go="results"><i>3</i><div><b>Riconciliazione</b><span id="s3t">Differenze e riepilogo per location</span></div><em class="badge lock" id="s3b">In attesa</em></button>
-      <button class="step" data-go="export"><i>4</i><div><b>Export adjust</b><span id="s4t">File di import per l'ERP</span></div><em class="badge lock" id="s4b">In attesa</em></button>
+      <button class="step" type="button" data-go="erp"><i>1</i><div><b>Giacenze ERP</b><span id="s1t">Importa l'export Excel del gestionale</span></div><em class="badge todo" id="s1b">Da fare</em></button>
+      <button class="step" type="button" data-go="count"><i>2</i><div><b>Conta fisica</b><span id="s2t">Registra o importa i conteggi</span></div><em class="badge todo" id="s2b">Da fare</em></button>
+      <button class="step" type="button" data-go="results"><i>3</i><div><b>Riconciliazione</b><span id="s3t">Differenze e riepilogo per location</span></div><em class="badge lock" id="s3b">In attesa</em></button>
+      <button class="step" type="button" data-go="export"><i>4</i><div><b>Export adjust</b><span id="s4t">File di import per l'ERP</span></div><em class="badge lock" id="s4b">In attesa</em></button>
     </div>
   </section>
 
@@ -70,13 +73,13 @@
       <div class="empty-ico">📥</div>
       <b>Nessuna giacenza caricata</b>
       <span>Carica l'export del gestionale in formato .xlsx o .csv. Riconoscerò le colonne in automatico e potrai correggerle prima di confermare.</span>
-      <button class="btn" type="button" data-action="pick-erp">Importa file ERP</button>
+      <label for="erpFile" class="btn" role="button">Importa file ERP</label>
     </div>
     <div id="erpData" hidden>
       <div class="file-strip">
         <div><b id="erpFileName"></b><span class="muted" id="erpFileDate"></span></div>
         <div class="actions">
-          <button class="btn btn-ghost btn-sm" type="button" data-action="pick-erp">Sostituisci</button>
+          <label for="erpFile" class="btn btn-ghost btn-sm" role="button">Sostituisci</label>
           <button class="btn btn-danger btn-sm" type="button" data-action="delete-erp">Elimina</button>
         </div>
       </div>
@@ -99,7 +102,7 @@
     </div>
   </section>
 
-  <!-- MAPPING (condiviso ERP / conta) -->
+  <!-- ABBINAMENTO COLONNE (ERP e conta) -->
   <section class="view" id="view-map">
     <h2 class="page-title" id="mapTitle">Abbina le colonne</h2>
     <div class="card">
@@ -139,20 +142,20 @@
     </div>
     <div class="actions mb">
       <button class="btn" type="button" data-action="toggle-entry">＋ Nuovo conteggio</button>
-      <button class="btn btn-ghost" type="button" data-action="pick-count">Importa file conta</button>
+      <label for="countFile" class="btn btn-ghost" role="button">Importa file conta</label>
       <button class="btn btn-ghost" type="button" data-action="template">Scarica modello conta</button>
     </div>
 
-    <form id="entryForm" class="card form" hidden autocomplete="off">
+    <form id="entryForm" class="card form" hidden autocomplete="off" novalidate>
       <div class="row2">
-        <label>Location<input name="location" list="locList" required placeholder="Location"></label>
+        <label>Location<input name="location" list="locList" placeholder="Location"></label>
         <label>Bin<input name="bin" list="binList" placeholder="Bin"></label>
       </div>
       <div id="expected" class="expected" hidden></div>
-      <label>Item<input name="itemCode" list="itemList" required placeholder="Codice articolo"></label>
+      <label>Item<input name="itemCode" list="itemList" placeholder="Codice articolo"></label>
       <div class="row2">
         <label>Serial/Lot<input name="invnum" placeholder="Facoltativo"></label>
-        <label>Quantità<input name="qty" inputmode="decimal" required placeholder="0"></label>
+        <label>Quantità<input name="qty" inputmode="decimal" placeholder="0"></label>
       </div>
       <div class="row2">
         <label>Operatore<input name="operator" placeholder="Nome"></label>
@@ -265,7 +268,7 @@
       <div class="logo-row">
         <img id="logoPreview" src="icons/icon-192.png" alt="Anteprima logo">
         <div>
-          <label class="btn btn-ghost file-btn">Carica logo<input type="file" id="logoInput" accept="image/*"></label>
+          <label class="btn btn-ghost file-btn">Carica logo<input type="file" id="logoInput" class="file-input" accept="image/*"></label>
           <button type="button" class="link" id="logoReset">Ripristina logo StockMatch</button>
         </div>
       </div>
@@ -295,11 +298,11 @@
       <p class="muted">I dati restano solo su questo dispositivo. Usa il backup per spostarli su un altro dispositivo o conservarli.</p>
       <div class="actions">
         <button type="button" class="btn btn-ghost" data-action="backup">Scarica backup</button>
-        <button type="button" class="btn btn-ghost" data-action="restore">Ripristina backup</button>
+        <label for="backupFile" class="btn btn-ghost" role="button">Ripristina backup</label>
         <button type="button" class="btn btn-danger" data-action="new-inventory">Nuovo inventario</button>
       </div>
     </div>
-    <p class="powered">powered by <b>StockMatch</b> · v1.0 · i dati restano su questo dispositivo</p>
+    <p class="powered">powered by <b>StockMatch</b> · v<span id="appVersion"></span> · i dati restano su questo dispositivo</p>
   </section>
 </main>
 
@@ -312,12 +315,24 @@
   <button type="button" data-go="results"><svg viewBox="0 0 24 24"><path d="M11 3h2v2h6l-3 7a3.5 3.5 0 0 0 6 0l-3-7h.1V5H13v14h5v2H6v-2h5V5H5.9L3 12a3.5 3.5 0 0 0 6 0L6 5h5z"/></svg>Confronto</button>
   <button type="button" data-go="export"><svg viewBox="0 0 24 24"><path d="M12 3 7 8h3v7h4V8h3zM5 17h14v4H5z"/></svg>Export</button>
 </nav>
-<script src="lib/jszip.min.js"></script>
-<script src="lib/sheet-reader.js"></script>
-<script src="lib/xlsx-writer.js"></script>
-<script src="lib/db.js"></script>
-<script src="lib/erp.js"></script>
-<script src="lib/recon.js"></script>
-<script src="app.js"></script>
+<script>
+  // Segnala subito eventuali errori (es. file mancanti o versione vecchia in cache)
+  window.addEventListener('error', function (e) {
+    var b = document.getElementById('errbar'); if (!b) return;
+    var t = e.target, missing = t && t !== window && (t.src || t.href);
+    var src = (missing || e.filename || '').split('?')[0].split('/').slice(-2).join('/');
+    b.hidden = false;
+    b.textContent = missing
+      ? '⚠️ File non trovato: ' + src + '. Controlla che su GitHub sia stato caricato (cartella lib compresa), poi ricarica.'
+      : '⚠️ Errore: ' + (e.message || 'sconosciuto') + (src ? ' (' + src + ')' : '') + '. Ricarica la pagina; se persiste avvisami con questo messaggio.';
+  }, true);
+</script>
+<script src="lib/jszip.min.js?v=1.0.1"></script>
+<script src="lib/sheet-reader.js?v=1.0.1"></script>
+<script src="lib/xlsx-writer.js?v=1.0.1"></script>
+<script src="lib/db.js?v=1.0.1"></script>
+<script src="lib/erp.js?v=1.0.1"></script>
+<script src="lib/recon.js?v=1.0.1"></script>
+<script src="app.js?v=1.0.1"></script>
 </body>
 </html>

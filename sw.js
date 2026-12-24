@@ -1,14 +1,12 @@
-const CACHE = 'stockmatch-v10';
-const FILES = ['./','./index.html','./style.css','./app.js','./manifest.json',
-  './lib/jszip.min.js','./lib/sheet-reader.js','./lib/xlsx-writer.js','./lib/db.js','./lib/erp.js','./lib/recon.js',
-  './icons/icon-180.png','./icons/icon-192.png','./icons/icon-512.png','./icons/logo-full.png','./icons/logo-mark.png'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
+// Service worker: rete prima (sempre la versione aggiornata), cache solo se offline.
+const CACHE = 'stockmatch-v1.0.1';
+self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))));
-  self.clients.claim();
+  e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
-  e.respondWith(fetch(e.request).then(r => { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); return r; })
-    .catch(() => caches.match(e.request)));
+  if (e.request.method !== 'GET' || !e.request.url.startsWith(self.location.origin)) return;
+  e.respondWith(fetch(e.request, { cache: 'no-cache' })
+    .then(r => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); } return r; })
+    .catch(() => caches.match(e.request).then(r => r || caches.match('./index.html'))));
 });
