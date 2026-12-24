@@ -1,0 +1,15 @@
+{
+  "name": "StockMatch",
+  "short_name": "StockMatch",
+  "description": "Inventario di fine anno e riconciliazione con le giacenze ERP",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F4F7FA",
+  "theme_color": "#14283F",
+  "lang": "it",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

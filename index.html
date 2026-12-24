@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StockMatch</title>
+<meta name="theme-color" content="#14283F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="StockMatch">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <img id="brandLogo" src="icons/icon-192.png" alt="Logo">
+    <div>
+      <div id="brandName" class="brand-name">StockMatch</div>
+      <div id="brandSub" class="brand-sub">Inventario di fine anno</div>
+    </div>
+  </div>
+  <button class="icon-btn" data-go="settings" aria-label="Impostazioni">
+    <svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm7.4-2.5a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.8 1.7 1L11 21h4l.4-2.6c.6-.2 1.2-.6 1.7-1l2.5 1 2-3.5-2.2-1.9Z"/></svg>
+  </button>
+</header>
+
+<main id="app">
+
+  <!-- HOME -->
+  <section class="view active" id="view-home">
+    <div class="hero">
+      <div>
+        <div class="eyebrow" id="heroErp">ERP: NetSuite</div>
+        <h1 id="heroTitle">Inventario 2026</h1>
+        <p id="heroCompany">Configura la tua azienda nelle impostazioni</p>
+      </div>
+      <img src="icons/logo-mark.png" alt="" class="hero-mark" id="heroMark">
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><span>Righe ERP</span><b id="kErp">0</b></div>
+      <div class="kpi"><span>Righe contate</span><b id="kCount">0</b></div>
+      <div class="kpi"><span>Discrepanze</span><b id="kDiff">–</b></div>
+      <div class="kpi"><span>Esito target</span><b id="kTarget">–</b></div>
+    </div>
+
+    <h2 class="section-title">Percorso inventario</h2>
+    <div class="steps">
+      <button class="step" data-go="erp"><i>1</i><div><b>Giacenze ERP</b><span>Importa l'export Excel del gestionale</span></div><em class="badge todo">Da fare</em></button>
+      <button class="step" data-go="count"><i>2</i><div><b>Conta fisica</b><span>Registra o importa i conteggi</span></div><em class="badge todo">Da fare</em></button>
+      <button class="step" data-go="results"><i>3</i><div><b>Riconciliazione</b><span>Differenze e riepilogo per location</span></div><em class="badge lock">In attesa</em></button>
+      <button class="step" data-go="export"><i>4</i><div><b>Export adjust</b><span>File di import per l'ERP</span></div><em class="badge lock">In attesa</em></button>
+    </div>
+  </section>
+
+  <!-- ERP -->
+  <section class="view" id="view-erp">
+    <h2 class="page-title">Giacenze ERP</h2>
+    <p class="page-sub">La base teorica dell'inventario: l'export delle giacenze dal gestionale.</p>
+    <div class="empty">
+      <div class="empty-ico">📥</div>
+      <b>Nessuna giacenza caricata</b>
+      <span>Caricherai qui il file Excel (Item, Inventory Number, Location, Bin, Status, Quantity, Valore). Le righe verranno raggruppate per Item, Inventory Number, Location e Bin.</span>
+      <button class="btn" disabled>Importa Excel ERP</button>
+      <small>Disponibile nella fase 2</small>
+    </div>
+  </section>
+
+  <!-- COUNT -->
+  <section class="view" id="view-count">
+    <h2 class="page-title">Conta fisica</h2>
+    <p class="page-sub">Conteggi rilevati in magazzino, con inserimento rapido da telefono.</p>
+    <div class="empty">
+      <div class="empty-ico">📦</div>
+      <b>Nessun conteggio registrato</b>
+      <span>Potrai cercare per Bin o Item, inserire le quantità (anche decimali) oppure importare i file di conta.</span>
+      <button class="btn" disabled>Nuovo conteggio</button>
+      <small>Disponibile nella fase 3</small>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section class="view" id="view-results">
+    <h2 class="page-title">Riconciliazione</h2>
+    <div class="tabs">
+      <button class="tab active" data-tab="rec">Differenze</button>
+      <button class="tab" data-tab="loc">Per location</button>
+    </div>
+    <div class="tabpane active" id="tab-rec">
+      <div class="empty">
+        <div class="empty-ico">⚖️</div>
+        <b>Nessun confronto disponibile</b>
+        <span>Differenza = Fisico − ERP, con articoli mancanti, trovati in più e valorizzazione economica.</span>
+        <small>Disponibile nella fase 4</small>
+      </div>
+    </div>
+    <div class="tabpane" id="tab-loc">
+      <div class="empty">
+        <div class="empty-ico">📊</div>
+        <b>Riepilogo per location</b>
+        <span>Pezzi, valori, differenze assolute, % assoluta ed esito rispetto al target, con riga Totale.</span>
+        <small>Disponibile nella fase 4</small>
+      </div>
+    </div>
+  </section>
+
+  <!-- EXPORT -->
+  <section class="view" id="view-export">
+    <h2 class="page-title">Export adjust</h2>
+    <p class="page-sub">File pronto per l'import nell'ERP: solo righe con differenza diversa da zero.</p>
+    <div class="card">
+      <div class="cols" id="exportCols"></div>
+    </div>
+    <div class="empty">
+      <div class="empty-ico">📤</div>
+      <b>Nessun adjust da esportare</b>
+      <span>Quantità positive per gli adjust positivi, negative per quelli negativi.</span>
+      <button class="btn" disabled>Scarica Excel</button>
+      <small>Disponibile nella fase 5</small>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="view" id="view-settings">
+    <h2 class="page-title">Impostazioni azienda</h2>
+    <p class="page-sub">Personalizza StockMatch con il marchio e le regole della tua azienda.</p>
+
+    <form id="settingsForm" class="card form">
+      <h3>Identità</h3>
+      <label>Nome azienda<input name="company" placeholder="Es. MMI"></label>
+      <label>Nome inventario<input name="title" placeholder="Inventario 2026"></label>
+      <div class="logo-row">
+        <img id="logoPreview" src="icons/icon-192.png" alt="Anteprima logo">
+        <div>
+          <label class="btn btn-ghost file-btn">Carica logo<input type="file" id="logoInput" accept="image/*"></label>
+          <button type="button" class="link" id="logoReset">Ripristina logo StockMatch</button>
+        </div>
+      </div>
+      <div class="row2">
+        <label>Colore principale<input type="color" name="primary"></label>
+        <label>Colore accento<input type="color" name="accent"></label>
+      </div>
+
+      <h3>Regole inventario</h3>
+      <label>Nome ERP<input name="erp" placeholder="NetSuite"></label>
+      <div class="row2">
+        <label>Target % differenze<input type="number" name="target" min="0" max="100" step="0.1"></label>
+        <label>Valuta<select name="currency"><option>EUR</option><option>USD</option><option>GBP</option><option>CHF</option></select></label>
+      </div>
+      <label>Status predefinito adjust<input name="status" placeholder="Good"></label>
+
+      <div class="actions">
+        <button type="submit" class="btn">Salva</button>
+        <button type="button" class="btn btn-ghost" id="resetAll">Ripristina default</button>
+      </div>
+      <p class="hint" id="saveMsg" aria-live="polite"></p>
+    </form>
+    <p class="powered">powered by <b>StockMatch</b> · v0.1 · i dati restano su questo dispositivo</p>
+  </section>
+</main>
+
+<nav class="bottombar">
+  <button data-go="home" class="active"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>Home</button>
+  <button data-go="erp"><svg viewBox="0 0 24 24"><path d="M4 4h16v4H4zm0 6h16v4H4zm0 6h16v4H4z"/></svg>ERP</button>
+  <button data-go="count"><svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7zm0 2.3L18.7 8 12 11.7 5.3 8zM5 9.7l6 3.3v6.6l-6-3.3zm8 9.9V13l6-3.3v6.6z"/></svg>Conta</button>
+  <button data-go="results"><svg viewBox="0 0 24 24"><path d="M11 3h2v2h6l-3 7a3.5 3.5 0 0 0 6 0l-3-7h.1V5H13v14h5v2H6v-2h5V5H5.9L3 12a3.5 3.5 0 0 0 6 0L6 5h5z"/></svg>Confronto</button>
+  <button data-go="export"><svg viewBox="0 0 24 24"><path d="M12 3 7 8h3v7h4V8h3zM5 17h14v4H5z"/></svg>Export</button>
+</nav>
+<script src="app.js"></script>
+</body>
+</html>
